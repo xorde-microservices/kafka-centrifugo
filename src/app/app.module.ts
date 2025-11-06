@@ -1,28 +1,26 @@
-/**
- * @format
- * Copyright (C) Xorde Technologies
- * All Rights Reserved
- * Unauthorized copying of this file, via any medium is strictly prohibited
- * Proprietary and confidential
- * Written by Xander Tovski, 2019-2020
- **/
-
-import { Module } from "@nestjs/common";
-import { ConfigModule } from "@nestjs/config";
-import { envSchema } from "../config/env.schema";
-import { appConfig } from "../config/app.config";
-import { centrifugoConfig } from "../config/centrifugo.config";
-import { kafkaConfig } from "../config/kafka.config";
-import { CentrifugoModule } from "../centrifugo/centrifugo.module";
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { AppService } from './app.service';
+import { AppController } from './app.controller';
+import { AuthModule } from './auth/auth.module';
+import { appEnvSchema } from './config/schema';
+import { appConfig, appSwaggerConfig } from './config/config';
+import { StatusModule } from '../modules/status/status.module';
+import { WorkerModule } from '../modules/worker/worker.module';
 
 @Module({
-  imports: [
-    ConfigModule.forRoot({
-      validationSchema: envSchema,
-      isGlobal: true,
-      load: [appConfig, centrifugoConfig, kafkaConfig],
-    }),
-    CentrifugoModule,
-  ],
+	imports: [
+		ConfigModule.forRoot({
+			validationSchema: appEnvSchema,
+			isGlobal: true,
+			load: [appConfig, appSwaggerConfig],
+		}),
+		AuthModule,
+		StatusModule,
+		WorkerModule,
+	],
+	providers: [AppService],
+	exports: [AppService],
+	controllers: [AppController],
 })
 export class AppModule {}

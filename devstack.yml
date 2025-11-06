@@ -1,20 +1,7 @@
-# This is a docker-compose developer stack
-# LAUNCH
-# docker-compose -f dev.yml --env-file dev-stack.env up -d --remove-orphans
-#
-# RECREATE
-# docker-compose -f dev.yml --env-file dev-stack.env up -d --force-recreate --remove-orphans
-#
-# POSTGRES
-# http://localhost:18080
-#
-# REDIS
-# http://localhost:18081
-
 version: '3'
 
 services:
-  centrifugo-server:
+  centrifugo:
     container_name: centrifugo
     image: centrifugo/centrifugo:latest
     volumes:
@@ -26,3 +13,76 @@ services:
       nofile:
         soft: 65535
         hard: 65535
+
+  ### KAFKA CLUSTER ###
+  kafka-admin:
+    image: provectuslabs/kafka-ui:latest
+    depends_on:
+      - zookeeper
+      - kafka0
+    ports:
+        - ${KAFKA_ADMIN_PORT}:80
+    environment:
+      - KAFKA_CLUSTERS_0_NAME=local
+      - KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=kafka0:9093
+      - KAFKA_CLUSTERS_0_ZOOKEEPER=zookeeper:${KAFKA_ZOOKEEPER_PORT}
+      - KAFKA_CLUSTERS_0_JMXPORT=9997
+      - SERVER_PORT=80
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:latest
+    environment:
+      - ZOOKEEPER_CLIENT_PORT=${KAFKA_ZOOKEEPER_PORT}
+      - ZOOKEEPER_TICK_TIME=2000
+
+  kafka0:
+    image: confluentinc/cp-kafka:latest
+    restart: always
+    depends_on:
+      - zookeeper
+    ports:
+      - ${KAFKA_BROKER_0_PORT}:${KAFKA_BROKER_0_PORT}
+    environment:
+      KAFKA_BROKER_ID: 0
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:${KAFKA_ZOOKEEPER_PORT}
+      KAFKA_ADVERTISED_LISTENERS: LOCAL_NET://kafka0:9093,EXTERNAL_NET://localhost:${KAFKA_BROKER_0_PORT}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: LOCAL_NET:PLAINTEXT,EXTERNAL_NET:SASL_PLAINTEXT
+      KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
+      KAFKA_INTER_BROKER_LISTENER_NAME: LOCAL_NET
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      JMX_PORT: 9997
+      KAFKA_JMX_OPTS: >
+        -Dcom.sun.management.jmxremote 
+        -Dcom.sun.management.jmxremote.authenticate=false 
+        -Dcom.sun.management.jmxremote.ssl=false 
+        -Djava.rmi.server.hostname=kafka0 
+        -Dcom.sun.management.jmxremote.rmi.port=9997 
+        -Djava.security.auth.login.config=/etc/kafka/kafka_server_jaas.conf
+    volumes:
+      - ./devstack-kafka-jaas.conf:/etc/kafka/kafka_server_jaas.conf
+
+  kafka1:
+    image: confluentinc/cp-kafka:latest
+    restart: always
+    depends_on:
+      - zookeeper
+    ports:
+      - ${KAFKA_BROKER_1_PORT}:${KAFKA_BROKER_1_PORT}
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:${KAFKA_ZOOKEEPER_PORT}
+      KAFKA_ADVERTISED_LISTENERS: LOCAL_NET://kafka1:9093,EXTERNAL_NET://localhost:${KAFKA_BROKER_1_PORT}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: LOCAL_NET:PLAINTEXT,EXTERNAL_NET:SASL_PLAINTEXT
+      KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
+      KAFKA_INTER_BROKER_LISTENER_NAME: LOCAL_NET
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      JMX_PORT: 9997
+      KAFKA_JMX_OPTS: >
+        -Dcom.sun.management.jmxremote 
+        -Dcom.sun.management.jmxremote.authenticate=false 
+        -Dcom.sun.management.jmxremote.ssl=false 
+        -Djava.rmi.server.hostname=kafka0 
+        -Dcom.sun.management.jmxremote.rmi.port=9997 
+        -Djava.security.auth.login.config=/etc/kafka/kafka_server_jaas.conf
+    volumes:
+      - ./devstack-kafka-jaas.conf:/etc/kafka/kafka_server_jaas.conf
